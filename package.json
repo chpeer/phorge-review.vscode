@@ -142,6 +142,14 @@
         "command": "phabreview.createComment",
         "title": "Add Review Comment",
         "enablement": "!commentIsEmpty"
+      },
+      {
+        "command": "phabreview.suggestChange",
+        "title": "Suggest Change: copy the selected lines into the comment to edit",
+        "icon": {
+          "light": "media/suggest-light.svg",
+          "dark": "media/suggest-dark.svg"
+        }
       }
     ],
     "menus": {
@@ -218,6 +226,13 @@
           "group": "inline@1"
         }
       ],
+      "comments/commentThread/title": [
+        {
+          "command": "phabreview.suggestChange",
+          "when": "commentController == phabreview && commentThreadIsEmpty",
+          "group": "inline@1"
+        }
+      ],
       "commandPalette": [
         {
           "command": "phabreview.openFile",
@@ -225,6 +240,10 @@
         },
         {
           "command": "phabreview.createComment",
+          "when": "false"
+        },
+        {
+          "command": "phabreview.suggestChange",
           "when": "false"
         }
       ]

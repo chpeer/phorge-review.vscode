@@ -33,7 +33,9 @@ repository whose `.arcconfig` sets `phabricator.uri`. If it doesn't, set
 3. Go through the files in **Changes**. Each one opens as a diff against the
    base commit, with the real file on the right. Tick files off as you go.
 4. Add inline comments with the `+` in the gutter. They are saved as drafts and
-   published with your review.
+   published with your review. On a new comment, the **Suggest Change** icon at
+   the top of the comment box copies the selected lines into the comment as a code block,
+   ready to edit.
 5. Comment, accept or request changes from the overview or the **Active
    Revision** view.
 6. **Exit Review Mode** takes you back to the branch you were on.
@@ -49,14 +51,10 @@ These come from what the stock Conduit API supports.
   and shown together.
 - You can't mark comments as done or delete drafts from VS Code. Use the web UI.
 - Drafts you created in the web UI don't show up.
+- Suggested changes are plain code blocks, not the web UI's **Suggest Edit**
+  replacements, so they can't be applied from Phabricator.
 
 ## Development
 
-```sh
-npm install
-npm run compile  # compile
-npm test         # compile and run the unit tests
-npm run package  # build the .vsix
-```
-
-Press F5 in VS Code to start an Extension Development Host.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, run, test and
+contribute.

@@ -1,5 +1,9 @@
 # Change Log
 
+## [Unreleased]
+### Added
+- **Suggest Change** icon in the title bar of new inline comment threads: copies the selected lines into the comment as a code block to edit
+
 ## [1.1.0] - 2026-11-23
 ### Changed
 - Revision lists load much faster (about 3 s instead of 12 s for "Waiting For My Review"): they filter on revision status instead of Phabricator's slow built-in "active" query, and no longer wait for profile pictures

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { InlineComment } from './phab';
 import { PendingInline, ReviewStore } from './store';
+import { suggestionSnippet } from './suggestion';
 
 interface ThreadComment {
   authorPHID: string | undefined;
@@ -31,6 +32,7 @@ export class InlineComments implements vscode.Disposable {
     this.subscriptions.push(
       store.onDidChange(() => this.rebuild()),
       vscode.commands.registerCommand('phabreview.createComment', (reply: vscode.CommentReply) => this.create(reply)),
+      vscode.commands.registerCommand('phabreview.suggestChange', (thread: vscode.CommentThread) => this.suggestChange(thread)),
     );
     this.rebuild();
   }
@@ -128,6 +130,50 @@ export class InlineComments implements vscode.Disposable {
       this.threads.push(reply.thread);
     }
     await this.store.addPending({ path: relPath, line, length, content: reply.text, dateCreated: Date.now() / 1000 });
+  }
+
+  /**
+   * Inserts the thread's lines into its reply box as a code block, with the cursor at the start of the first line,
+   * like Phabricator's "Suggest Edit". There is no API for the reply box, but it is a code editor and keeps focus when
+   * the thread's title bar icon is clicked, so the editor commands, which act on the focused editor, reach it.
+   */
+  private async suggestChange(thread: vscode.CommentThread): Promise<void> {
+    const range = thread.range;
+    if (!range) {
+      return;
+    }
+    const document = await vscode.workspace.openTextDocument(thread.uri);
+    const lines: string[] = [];
+    for (let i = range.start.line; i <= Math.min(range.end.line, document.lineCount - 1); i++) {
+      lines.push(document.lineAt(i).text);
+    }
+    // Comment boxes are `comment:` documents. If another editor had focus, such as the file under review, take the
+    // text back out of it and put back its selection and scroll position, which inserting moves to its cursor.
+    const editor = vscode.window.activeTextEditor;
+    const selections = editor?.selections;
+    const visible = editor?.visibleRanges[0];
+    let target: vscode.TextDocument | undefined;
+    const listener = vscode.workspace.onDidChangeTextDocument((e) => {
+      if (e.contentChanges.length > 0) {
+        target ??= e.document;
+      }
+    });
+    try {
+      await vscode.commands.executeCommand('editor.action.insertSnippet', { snippet: suggestionSnippet(lines.join('\n')) });
+    } finally {
+      listener.dispose();
+    }
+    if (target?.uri.scheme === 'comment') {
+      return;
+    }
+    if (target) {
+      await vscode.commands.executeCommand('undo');
+      if (editor && target === editor.document && selections && visible) {
+        editor.selections = selections;
+        editor.revealRange(visible, vscode.TextEditorRevealType.AtTop);
+      }
+    }
+    void vscode.window.showInformationMessage('Click in the comment box, then click Suggest Change again.');
   }
 
   dispose(): void {
