@@ -76,3 +76,34 @@ describe('Phabricator.loadAvatars', () => {
     await fs.promises.rm(avatarDir, { recursive: true });
   });
 });
+
+describe('Phabricator.transactions', () => {
+  const record = (id: number, content: { raw: string; inlineSuggestion?: string | null }) => ({
+    id,
+    phid: `PHID-XACT-${id}`,
+    type: 'inline',
+    authorPHID: 'PHID-USER-alice',
+    dateCreated: id,
+    groupID: 'g1',
+    comments: [{ phid: `PHID-XCMT-${id}`, authorPHID: 'PHID-USER-alice', dateCreated: id, removed: false, content }],
+    fields: { diff: { id: 7 }, path: 'a.ts', line: 3, length: 1 },
+  });
+
+  async function loadInlineComments(records: unknown[]) {
+    const conduit = { call: async () => ({ data: records, cursor: { after: null } }) } as unknown as Conduit;
+    const { inlines } = await new Phabricator(conduit).transactions(1);
+    return inlines.map((i) => i.comments[0]);
+  }
+
+  it('KeepsInlineSuggestionsFromSuggestEdit', async () => {
+    const comments = await loadInlineComments([record(1, { raw: 'use const', inlineSuggestion: 'const x = 1;\n' })]);
+
+    assert.deepEqual(comments.map((c) => [c.content, c.suggestion]), [['use const', 'const x = 1;\n']]);
+  });
+
+  it('LeavesSuggestionUnsetWhenServerOmitsOrNullsIt', async () => {
+    const comments = await loadInlineComments([record(1, { raw: 'plain' }), record(2, { raw: 'null', inlineSuggestion: null })]);
+
+    assert.deepEqual(comments.map((c) => c.suggestion), [undefined, undefined]);
+  });
+});

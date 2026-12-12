@@ -1,10 +1,13 @@
+import * as fs from 'node:fs';
 import * as vscode from 'vscode';
 import { InlineComment } from './phab';
+import { withSuggestion } from './suggestion';
 import { PendingInline, ReviewStore } from './store';
 
 interface ThreadComment {
   authorPHID: string | undefined;
   content: string;
+  suggestion?: string;
   dateCreated: number;
   pending: boolean;
 }
@@ -57,7 +60,7 @@ export class InlineComments implements vscode.Disposable {
         byKey.set(keyOf(inline.path, inline.line, inline.length), thread);
       }
       for (const c of inline.comments) {
-        thread.comments.push({ authorPHID: c.authorPHID, content: c.content, dateCreated: c.dateCreated, pending: false });
+        thread.comments.push({ authorPHID: c.authorPHID, content: c.content, suggestion: c.suggestion, dateCreated: c.dateCreated, pending: false });
         byCommentPHID.set(c.phid, thread);
       }
     }
@@ -73,11 +76,22 @@ export class InlineComments implements vscode.Disposable {
     return threads;
   }
 
-  private toComment(c: ThreadComment): vscode.Comment {
+  /** The lines a thread covers in the workspace file, preferring unsaved editor contents; undefined if unreadable. */
+  private currentLines(uri: vscode.Uri, start: number, length: number): string[] | undefined {
+    try {
+      const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+      const all = (open ? open.getText() : fs.readFileSync(uri.fsPath, 'utf8')).split(/\r?\n/);
+      return all.slice(start, start + length);
+    } catch {
+      return undefined;
+    }
+  }
+
+  private toComment(c: ThreadComment, current?: string[]): vscode.Comment {
     const user = c.authorPHID ? this.store.phab.user(c.authorPHID) : undefined;
     return {
       author: { name: user?.userName ?? (c.authorPHID ? this.store.phab.userName(c.authorPHID) : 'me'), iconPath: user?.image ? vscode.Uri.parse(user.image) : undefined },
-      body: new vscode.MarkdownString(c.content),
+      body: new vscode.MarkdownString(withSuggestion(c, current)),
       mode: vscode.CommentMode.Preview,
       timestamp: new Date(c.dateCreated * 1000),
       label: c.pending ? 'Pending' : undefined,
@@ -98,7 +112,9 @@ export class InlineComments implements vscode.Disposable {
     for (const t of this.buildThreads(active.inlines, this.store.pending)) {
       const start = Math.max(t.line - 1, 0);
       const range = new vscode.Range(start, 0, start + Math.max(t.length - 1, 0), 0);
-      const thread = this.controller.createCommentThread(this.store.fileUri(t.path), range, t.comments.map((c) => this.toComment(c)));
+      const uri = this.store.fileUri(t.path);
+      const current = t.comments.some((c) => c.suggestion !== undefined) ? this.currentLines(uri, start, t.length) : undefined;
+      const thread = this.controller.createCommentThread(uri, range, t.comments.map((c) => this.toComment(c, current)));
       thread.canReply = true;
       thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded;
       thread.state = t.isDone ? vscode.CommentThreadState.Resolved : vscode.CommentThreadState.Unresolved;

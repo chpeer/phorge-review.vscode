@@ -66,6 +66,8 @@ export interface InlineReply {
   authorPHID: string;
   dateCreated: number;
   content: string;
+  /** Replacement text from the web UI's "Suggest Edit"; absent on servers that don't return it. */
+  suggestion?: string;
 }
 
 export interface InlineComment {
@@ -133,7 +135,7 @@ interface TransactionRecord {
   authorPHID: string;
   dateCreated: number;
   groupID: string;
-  comments: Array<{ phid: string; authorPHID: string; dateCreated: number; removed: boolean; content: { raw: string } }>;
+  comments: Array<{ phid: string; authorPHID: string; dateCreated: number; removed: boolean; content: { raw: string; inlineSuggestion?: string | null } }>;
   fields: {
     diff?: { id: number };
     path?: string;
@@ -311,7 +313,7 @@ export class Phabricator {
     for (const r of records) {
       const comments = r.comments
         .filter((c) => !c.removed)
-        .map((c) => ({ phid: c.phid, authorPHID: c.authorPHID, dateCreated: c.dateCreated, content: c.content.raw }));
+        .map((c) => ({ phid: c.phid, authorPHID: c.authorPHID, dateCreated: c.dateCreated, content: c.content.raw, suggestion: c.content.inlineSuggestion ?? undefined }));
       if (r.type === 'inline') {
         if (comments.length === 0 || !r.fields.path) {
           continue;
