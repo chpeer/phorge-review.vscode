@@ -32,14 +32,26 @@ export class Git {
     }
   }
 
-  async ensureCommit(sha: string): Promise<void> {
+  /** Fetches `sha` from origin and, failing that, from the Phabricator staging area (where draft revisions live). */
+  async ensureCommit(sha: string, staging?: { uri: string; baseRef: string } | null): Promise<void> {
     if (await this.hasCommit(sha)) {
       return;
     }
     try {
       await this.run(['fetch', '--quiet', 'origin', sha]);
     } catch {
-      await this.run(['fetch', '--quiet', 'origin']);
+      try {
+        await this.run(['fetch', '--quiet', 'origin']);
+      } catch {
+        // Fall through to the staging area.
+      }
+    }
+    if (staging && !(await this.hasCommit(sha))) {
+      try {
+        await this.run(['fetch', '--quiet', '--', staging.uri, staging.baseRef]);
+      } catch {
+        // Reported below.
+      }
     }
     if (!(await this.hasCommit(sha))) {
       throw new Error(`Base commit ${sha} not found locally and could not be fetched`);
@@ -67,8 +79,8 @@ export class Git {
    * Creates `branch` at `base`, applies `rawDiff` and commits it. Only the patched files are committed, so untracked
    * files in the working tree stay untracked. On failure it switches back and deletes the branch.
    */
-  async checkoutPatch(branch: string, base: string, rawDiff: string, message: string): Promise<void> {
-    await this.ensureCommit(base);
+  async checkoutPatch(branch: string, base: string, rawDiff: string, message: string, staging?: { uri: string; baseRef: string } | null): Promise<void> {
+    await this.ensureCommit(base, staging);
     await this.run(['checkout', '--quiet', '-b', branch, base]);
     const tmp = path.join(os.tmpdir(), `phabreview-${process.pid}-${Date.now()}.diff`);
     fs.writeFileSync(tmp, rawDiff);

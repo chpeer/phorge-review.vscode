@@ -58,6 +58,8 @@ export interface Diff {
   baseCommit: string;
   branch: string | null;
   onto: string | null;
+  /** Where Phabricator keeps the base commit of a diff whose base isn't in the upstream repo (e.g. draft revisions). */
+  staging: { uri: string; baseRef: string } | null;
   changes: Change[];
 }
 
@@ -149,7 +151,12 @@ interface QueryDiffRecord {
   revisionID: string;
   sourceControlBaseRevision: string;
   branch: string | null;
-  properties: { 'arc:onto'?: Array<{ type: string; name: string }> } | unknown[];
+  properties:
+    | {
+        'arc:onto'?: Array<{ type: string; name: string }>;
+        'arc.staging'?: { remote?: { uri?: string }; refs?: Array<{ type: string; ref: string }> };
+      }
+    | unknown[];
   changes: Array<{
     oldPath: string | null;
     currentPath: string;
@@ -268,7 +275,10 @@ export class Phabricator {
     }
     const byId = await this.conduit.call<Record<string, QueryDiffRecord>>('differential.querydiffs', { ids: [id] });
     const record = byId[String(id)];
-    const onto = Array.isArray(record.properties) ? undefined : record.properties['arc:onto']?.find((o) => o.type === 'branch')?.name;
+    const props = Array.isArray(record.properties) ? undefined : record.properties;
+    const onto = props?.['arc:onto']?.find((o) => o.type === 'branch')?.name;
+    const stagingUri = props?.['arc.staging']?.remote?.uri;
+    const baseRef = props?.['arc.staging']?.refs?.find((r) => r.type === 'base')?.ref ?? `refs/tags/phabricator/base/${id}`;
     return {
       id,
       phid: diffPHID,
@@ -276,6 +286,7 @@ export class Phabricator {
       baseCommit: record.sourceControlBaseRevision,
       branch: record.branch,
       onto: onto ?? null,
+      staging: stagingUri ? { uri: stagingUri, baseRef: baseRef.startsWith('refs/') ? baseRef : `refs/tags/${baseRef}` } : null,
       changes: record.changes
         .filter((c) => Number(c.type) !== ChangeType.Message && Number(c.type) !== ChangeType.Child)
         .map((c) => ({

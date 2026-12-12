@@ -142,7 +142,7 @@ export class ReviewStore {
       await this.git.run(['checkout', '--quiet', branch]);
     } else {
       const raw = await this.phab.rawDiff(diff.id);
-      await this.git.checkoutPatch(branch, diff.baseCommit, raw, `[phabreview] D${revision.id} diff ${diff.id}: ${revision.title}`);
+      await this.git.checkoutPatch(branch, diff.baseCommit, raw, `[phabreview] D${revision.id} diff ${diff.id}: ${revision.title}`, diff.staging);
     }
     this.checkedOut = true;
     this.changeEmitter.fire('checkout');
