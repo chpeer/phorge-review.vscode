@@ -464,6 +464,14 @@ export function parseRevisionID(input: string): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
+/**
+ * The revision ID `phabreview.openRevision` may skip its prompt for. Only a plain number
+ * qualifies: the view title button passes the focused tree node, which must not.
+ */
+export function openRevisionArgID(arg: unknown): number | undefined {
+  return typeof arg === 'number' ? arg : undefined;
+}
+
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

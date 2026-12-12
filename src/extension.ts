@@ -6,7 +6,7 @@ import { ChangeDecorator } from './decorations';
 import { ChangeFileDecorations } from './fileDecorations';
 import { Git } from './git';
 import { ActiveRevisionView, OverviewPanel, OverviewRenderer } from './overview';
-import { ChangeType, parseRevisionID, Phabricator } from './phab';
+import { ChangeType, openRevisionArgID, parseRevisionID, Phabricator } from './phab';
 import { ReviewStore } from './store';
 import { ChangesTree, Node, onCheckboxChange, RevisionNode, RevisionsTree } from './trees';
 
@@ -90,7 +90,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
 
   const openRevision = async (arg?: unknown) => {
-    let id = parseRevisionArg(arg);
+    let id = openRevisionArgID(arg);
     if (id === undefined) {
       const input = await vscode.window.showInputBox({ prompt: 'Revision ID or URL (e.g. D12345)', value: typeof arg === 'string' ? arg : '' });
       if (!input) {

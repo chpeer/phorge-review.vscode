@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import type { Conduit } from '../conduit';
-import { Phabricator, parseRevisionID, type User } from '../phab';
+import { Phabricator, openRevisionArgID, parseRevisionID, type User } from '../phab';
 
 describe('parseRevisionID', () => {
   it('AcceptsRevisionNamesBareNumbersAndUrls', () => {
@@ -14,6 +14,17 @@ describe('parseRevisionID', () => {
 
   it('RejectsInputWithoutRevision', () => {
     assert.deepEqual(['', 'https://phab2.example.com/', 'abc123'].map(parseRevisionID), [undefined, undefined, undefined]);
+  });
+});
+
+describe('openRevisionArgID', () => {
+  it('SkipsPromptOnlyForNumericArgument', () => {
+    assert.equal(openRevisionArgID(12345), 12345);
+  });
+
+  it('IgnoresTreeNodeArgumentPassedByViewTitleButton', () => {
+    const focusedNode = { revision: { id: 12345 }, branch: 'feature' };
+    assert.deepEqual([undefined, 'D12345', focusedNode].map(openRevisionArgID), [undefined, undefined, undefined]);
   });
 });
 
