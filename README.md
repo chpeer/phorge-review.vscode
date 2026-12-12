@@ -52,11 +52,5 @@ These come from what the stock Conduit API supports.
 
 ## Development
 
-```sh
-npm install
-npm run compile  # compile
-npm test         # compile and run the unit tests
-npm run package  # build the .vsix
-```
-
-Press F5 in VS Code to start an Extension Development Host.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, run, test and
+contribute.
